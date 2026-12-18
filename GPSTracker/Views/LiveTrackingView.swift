@@ -11,27 +11,24 @@ struct LiveTrackingView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
+            FoldAwareSplit(stackedPrimaryHeight: 280, pinsPrimaryWhenStacked: true) {
                 TrackMapView(points: locationManager.currentTrack.points, isLive: true)
-                    .frame(height: 280)
-
-                ScrollView {
-                    VStack(spacing: 16) {
-                        if locationManager.authorizationStatus == .authorizedWhenInUse {
-                            backgroundUpgradeBanner
-                        }
-
-                        StatsGridView()
-
-                        if locationManager.currentTrack.points.count > 1 {
-                            ProfileChartView(points: locationManager.currentTrack.points)
-                                .padding(.horizontal)
-                        }
-
-                        controlButtons
+            } secondary: {
+                VStack(spacing: 16) {
+                    if locationManager.authorizationStatus == .authorizedWhenInUse {
+                        backgroundUpgradeBanner
                     }
-                    .padding(.vertical)
+
+                    StatsGridView()
+
+                    if locationManager.currentTrack.points.count > 1 {
+                        ProfileChartView(points: locationManager.currentTrack.points)
+                            .padding(.horizontal)
+                    }
+
+                    controlButtons
                 }
+                .padding(.vertical)
             }
             .navigationTitle("Live-Tracking")
             .onAppear {

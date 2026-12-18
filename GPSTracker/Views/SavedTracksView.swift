@@ -17,12 +17,15 @@ struct SavedTracksView: View {
     @EnvironmentObject var trackStore: TrackStore
     @State private var filePicker = FilePicker.gpx
     @State private var showFilePicker = false
-    @State private var path: [Track] = []
+    /// The track shown in the detail column (or pushed, on a narrow screen).
+    @State private var selectedTrackID: Track.ID?
     @State private var importError: String?
 
     var body: some View {
-        NavigationStack(path: $path) {
-            List {
+        // Two columns where there is room (e.g. the open iPhone Duo), a plain
+        // stack on a narrow screen.
+        NavigationSplitView {
+            List(selection: $selectedTrackID) {
                 if let error = trackStore.syncError {
                     Label(error, systemImage: "exclamationmark.triangle.fill")
                         .font(.footnote)
@@ -36,7 +39,7 @@ struct SavedTracksView: View {
                     )
                 }
                 ForEach(trackStore.tracks) { track in
-                    NavigationLink(value: track) {
+                    NavigationLink(value: track.id) {
                         TrackRow(track: track)
                     }
                 }
@@ -61,9 +64,6 @@ struct SavedTracksView: View {
                     syncMenu
                 }
             }
-            .navigationDestination(for: Track.self) { track in
-                TrackDetailView(track: track)
-            }
             .fileImporter(isPresented: $showFilePicker, allowedContentTypes: filePicker.contentTypes) { result in
                 guard case .success(let url) = result else { return }
                 switch filePicker {
@@ -79,7 +79,32 @@ struct SavedTracksView: View {
             } message: {
                 Text(importError ?? "")
             }
+        } detail: {
+            if let track = selectedTrack {
+                NavigationStack {
+                    TrackDetailView(track: track)
+                }
+                // Fresh photo selection and map for every track.
+                .id(track.id)
+            } else {
+                ContentUnavailableView(
+                    "Keine Strecke ausgewählt",
+                    systemImage: "map",
+                    description: Text("Wähle links eine Strecke aus.")
+                )
+            }
         }
+        .onChange(of: trackStore.tracks) {
+            // Deleted elsewhere (swipe, sync): don't keep showing it.
+            if selectedTrackID != nil, selectedTrack == nil {
+                selectedTrackID = nil
+            }
+        }
+    }
+
+    private var selectedTrack: Track? {
+        guard let selectedTrackID else { return nil }
+        return trackStore.tracks.first { $0.id == selectedTrackID }
     }
 
     private func presentFilePicker(_ picker: FilePicker) {
@@ -91,7 +116,7 @@ struct SavedTracksView: View {
         Task {
             do {
                 let track = try await trackStore.importGPX(from: url)
-                path = [track]
+                selectedTrackID = track.id
             } catch {
                 importError = error.localizedDescription
             }

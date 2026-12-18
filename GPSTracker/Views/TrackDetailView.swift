@@ -28,13 +28,12 @@ struct TrackDetailView: View {
     @AppStorage(WordPressClient.usernameKey) private var wordPressUser = ""
 
     var body: some View {
-        ScrollView {
+        FoldAwareSplit(stackedPrimaryHeight: 250, pinsPrimaryWhenStacked: false) {
+            TrackMapView(points: track.points, isLive: false, photoPins: photoPins) { pins in
+                selectedPhotoGroup = PhotoGroupSelection(pins: pins)
+            }
+        } secondary: {
             VStack(spacing: 16) {
-                TrackMapView(points: track.points, isLive: false, photoPins: photoPins) { pins in
-                    selectedPhotoGroup = PhotoGroupSelection(pins: pins)
-                }
-                .frame(height: 250)
-
                 statsSection
 
                 if track.points.count > 1 {
