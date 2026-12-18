@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Fotospur
  * Description:       Block „Fotospur“: zeigt die Fotos einer Tour an der Stelle der Tourspur-Strecke, an der sie aufgenommen wurden.
- * Version:           1.1.1
+ * Version:           1.1.2
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Author:            Björn Czibulla
@@ -13,7 +13,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-const TOURSPUR_FOTOSPUR_VERSION = '1.1.1';
+const TOURSPUR_FOTOSPUR_VERSION = '1.1.2';
 
 /**
  * GPX-Dateien in der Mediathek erlauben.
@@ -33,6 +33,10 @@ add_filter(
 	'wp_check_filetype_and_ext',
 	function ( $data, $file, $filename ) {
 		if ( 'gpx' === strtolower( pathinfo( $filename, PATHINFO_EXTENSION ) ) ) {
+			if ( ! tourspur_fotospur_is_plain_gpx( $file ) ) {
+				// Nicht als GPX durchwinken; WordPress lehnt die Datei dann ab.
+				return $data;
+			}
 			$data['ext']             = 'gpx';
 			$data['type']            = 'application/gpx+xml';
 			$data['proper_filename'] = false;
@@ -42,6 +46,29 @@ add_filter(
 	10,
 	3
 );
+
+/**
+ * Prüft, ob eine hochgeladene Datei eine reine GPX-Datei ist. Browser zeigen
+ * XML-Dateien als Dokument an; mit eingebettetem HTML oder Skript würde eine
+ * Datei aus der Mediathek sonst Code im Namen der Website ausführen.
+ */
+function tourspur_fotospur_is_plain_gpx( $file ) {
+	if ( ! $file || ! is_readable( $file ) ) {
+		return false;
+	}
+	$content = file_get_contents( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+	if ( false === $content ) {
+		return false;
+	}
+	// Keine DTD/Entitäten, keine Stylesheets, keine fremden Dokumenttypen.
+	if ( preg_match( '/<!DOCTYPE|<!ENTITY|<\?xml-stylesheet|<script|<svg|w3\.org\/1999\/xhtml|w3\.org\/2000\/svg|javascript:|\bon[a-z]+\s*=/i', $content ) ) {
+		return false;
+	}
+	$prev = libxml_use_internal_errors( true );
+	$xml  = simplexml_load_string( $content, 'SimpleXMLElement', LIBXML_NONET );
+	libxml_use_internal_errors( $prev );
+	return $xml && 'gpx' === strtolower( $xml->getName() );
+}
 
 add_action(
 	'init',

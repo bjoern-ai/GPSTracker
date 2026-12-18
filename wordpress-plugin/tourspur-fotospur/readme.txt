@@ -1,7 +1,7 @@
 === Fotospur ===
 Requires at least: 6.5
 Requires PHP: 7.4
-Stable tag: 1.1.1
+Stable tag: 1.1.2
 License: MIT
 
 Block „Fotospur“: Fotos einer Tour an der Stelle der Tourspur-Strecke, an der sie aufgenommen wurden.
@@ -27,6 +27,10 @@ Mehrere Fotos von derselben Stelle teilen sich einen Punkt. Beim Abspielen werde
 Die Strecke wird ohne Kartendienst gezeichnet, es werden keine Daten an Dritte übertragen.
 
 == Änderungen ==
+
+= 1.1.2 =
+* Sicherheit: Der Streckenname wird im Block nur noch als Text angezeigt (kein HTML).
+* Sicherheit: GPX-Uploads werden geprüft. Dateien mit eingebettetem HTML, Skript oder DTD werden abgelehnt.
 
 = 1.1.1 =
 * Mehrere Fotos von derselben Stelle teilen sich einen Punkt auf der Karte (z. B. „3–5“). Beim Abspielen werden sie nacheinander gezeigt, von Hand lässt sich mit ‹ › blättern.

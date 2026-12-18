@@ -186,7 +186,10 @@
       shownPhoto = n;
       if (n < 0) {
         img.style.opacity = 0;
-        cap.innerHTML = "<b>" + (data.name || "Start") + "</b>" + fmtKm(total) + " · " + photos.length + " Fotos";
+        // Text only: the name comes from the post's block and may hold markup.
+        cap.innerHTML = "";
+        h("b", "", cap).textContent = data.name || "Start";
+        cap.appendChild(document.createTextNode(fmtKm(total) + " · " + photos.length + " Fotos"));
         return;
       }
       var ph = photos[n];
