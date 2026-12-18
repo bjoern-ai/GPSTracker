@@ -13,6 +13,7 @@ struct WordPressClient {
         case insecureURL
         case unauthorized
         case forbidden
+        case redirected(String?)
         case network(String)
         case http(Int, String?)
         case invalidResponse
@@ -29,6 +30,9 @@ struct WordPressClient {
                 return "Anmeldung fehlgeschlagen. Bitte Benutzername und Anwendungspasswort prüfen."
             case .forbidden:
                 return "Keine Berechtigung. Der Benutzer darf keine Medien oder Beiträge anlegen."
+            case .redirected(let location):
+                let target = location.map { " (\($0))" } ?? ""
+                return "Die Website leitet auf eine andere Adresse um\(target). Trage in den Einstellungen genau die Adresse ein, unter der deine Website erreichbar ist."
             case .network(let message):
                 return "Netzwerkfehler: \(message)"
             case .http(let status, let message):
@@ -138,14 +142,17 @@ struct WordPressClient {
         return id
     }
 
-    /// ASCII-only file name for the Content-Disposition header, e.g. "Strecke-08102026-0542.gpx".
+    /// ASCII-only file name for the Content-Disposition header, e.g.
+    /// "Strecke-08102026-0542-k3x9q2mf.gpx". Uploads are public at once, even for
+    /// a draft, so the random part keeps their address from being guessed.
     static func uploadFileName(for trackName: String, fileExtension: String = "gpx") -> String {
         let folded = trackName
             .replacingOccurrences(of: "ß", with: "ss")
             .folding(options: .diacriticInsensitive, locale: Locale(identifier: "de_DE"))
         let allowed = Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_")
         let base = String(folded.map { $0 == " " ? "-" : $0 }.filter { allowed.contains($0) })
-        return (base.isEmpty ? "Strecke" : base) + "." + fileExtension
+        let token = String((0..<8).map { _ in "abcdefghijkmnpqrstuvwxyz23456789".randomElement()! })
+        return (base.isEmpty ? "Strecke" : base) + "-" + token + "." + fileExtension
     }
 
     /// URL of the WordPress editor for a post.
@@ -174,7 +181,7 @@ struct WordPressClient {
         let data: Data
         let response: URLResponse
         do {
-            (data, response) = try await URLSession.shared.data(for: request)
+            (data, response) = try await URLSession.shared.data(for: request, delegate: RedirectGuard(siteURL: siteURL))
         } catch {
             throw WPError.network(error.localizedDescription)
         }
@@ -189,8 +196,30 @@ struct WordPressClient {
             throw WPError.unauthorized
         case 403:
             throw WPError.forbidden
+        case 300..<400:
+            // Only redirects to another site end up here, see RedirectGuard.
+            throw WPError.redirected(http.value(forHTTPHeaderField: "Location"))
         default:
             throw WPError.http(http.statusCode, json?["message"] as? String)
         }
+    }
+}
+
+/// Follows a redirect only within the same https site. URLSession would
+/// otherwise send the Authorization header (the application password) on to
+/// whatever address a redirect names.
+private final class RedirectGuard: NSObject, URLSessionTaskDelegate {
+    private let siteURL: URL
+
+    init(siteURL: URL) {
+        self.siteURL = siteURL
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest) async -> URLRequest? {
+        guard let target = request.url,
+              target.scheme?.lowercased() == "https",
+              target.host?.lowercased() == siteURL.host?.lowercased() else { return nil }
+        return request
     }
 }
